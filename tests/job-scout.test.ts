@@ -436,6 +436,55 @@ describe("deterministic job assessment", () => {
     expect(assessed.experienceRequired).toBe("3+ years");
   });
 
+  it.each([
+    ["3-5 years", "3–5 years"],
+    ["3–5 years", "3–5 years"],
+    ["3 to 5 years", "3–5 years"],
+    ["0-2 years of relevant work experience", "0–2 years"],
+    ["2–3 years of hands-on experience", "2–3 years"],
+    ["2+ years in Go and 4-6 years overall", "4–6 years"],
+    ["3–5 years in Go and at least 6 years overall", "6+ years"],
+  ])(
+    "reports the strongest experience requirement for %s",
+    (description, expected) => {
+      expect(assessJob({ ...job(), description }).experienceRequired).toBe(
+        expected,
+      );
+    },
+  );
+
+  it("uses the lower bound of a range for fit, stretch flags and rejection", () => {
+    const now = new Date("2026-10-09T00:00:00Z");
+    const fits = assessJob({ ...job(), description: "3-7 years" });
+    expect(fits.assessment.criteria.seniority_fit?.matched).toBe(true);
+    expect(fits.assessment.disqualifiers).toEqual([]);
+    expect(jobFlags(job(), fits.experienceRequired, now)).toEqual([]);
+
+    const stretch = assessJob({ ...job(), description: "5 to 7 years" });
+    expect(jobFlags(job(), stretch.experienceRequired, now)).toEqual([
+      "Asks 5+ years - stretch",
+    ]);
+
+    const senior = assessJob({
+      ...job(),
+      description: "7 to 10 years experience",
+    });
+    expect(senior.experienceRequired).toBe("7–10 years");
+    expect(senior.assessment.disqualifiers).toContain("clearly_too_senior");
+  });
+
+  it.each([
+    "payments for everyone above 11 years old",
+    "founded 10 years ago",
+    "users 10-15 years old",
+    "founded 7 to 10 years ago",
+    "5-3 years",
+  ])("ignores unrelated or invalid year counts in %s", (description) => {
+    expect(assessJob({ ...job(), description }).experienceRequired).toBe(
+      "Not explicitly stated - verify",
+    );
+  });
+
   it("rejects a location-restricted staff role", () => {
     const assessed = assessJob({
       ...job(),

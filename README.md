@@ -235,6 +235,10 @@ Every term is matched as a lowercase substring.
 | `primaryLocationLabel`, `remoteLabel` | Display names; each must appear in `geographyPriority` in the profile     |
 | `maxYears`, `hardMaxYears`            | Years asked above which a role stops fitting, and at which it is rejected |
 
+For a range like "3 to 5 years", Scout shows "3–5 years" in Experience Required
+and uses 3 years for seniority checks and review flags. If a posting lists
+several requirements, Scout uses the highest minimum.
+
 ### `my-search/jobs.json`
 
 Keep the criterion ids; the assessor reports against them. Change the

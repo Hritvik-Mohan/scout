@@ -14,17 +14,41 @@ const assessment = (
   url: string,
 ): RuleAssessment => ({ matched, rationale, sources: [url] });
 
-const minimumYears = (text: string): number | null => {
+interface ExperienceRequirement {
+  minimum: number;
+  label: string;
+}
+
+const minimumYears = (text: string): ExperienceRequirement | null => {
   const matches = [
+    ...text.matchAll(
+      /\b(\d+)\s*(?:[-–]|to)\s*(\d+)\s+(?:years|yrs)\b(?!\s+(?:old|ago)\b)/giu,
+    ),
     ...text.matchAll(
       /(?:at least|minimum|min\.?|requires?)\s+(\d+)\+?\s+(?:years|yrs)/gi,
     ),
     ...text.matchAll(/(\d+)\+\s+(?:years|yrs)/gi),
   ];
-  const years = matches
-    .map((match) => Number(match[1]))
-    .filter((value) => Number.isInteger(value));
-  return years.length === 0 ? null : Math.max(...years);
+  let best: ExperienceRequirement | null = null;
+  for (const match of matches) {
+    const minimum = Number(match[1]);
+    if (!Number.isSafeInteger(minimum) || (best && minimum <= best.minimum))
+      continue;
+    const upper = match[2];
+    if (
+      upper !== undefined &&
+      (!Number.isSafeInteger(Number(upper)) || Number(upper) < minimum)
+    )
+      continue;
+    best = {
+      minimum,
+      label:
+        upper === undefined
+          ? `${String(minimum)}+ years`
+          : `${String(minimum)}–${upper} years`,
+    };
+  }
+  return best;
 };
 
 const LEVELS: Record<string, number> = { i: 1, ii: 2, iii: 3, iv: 4, v: 5 };
@@ -63,7 +87,8 @@ export function assessJob(
   const higherSdeLevel = titleLevel(title) > search.maxLevel;
   const tooSenior =
     higherSdeLevel || includesAny(title, search.tooSeniorTitles);
-  const years = minimumYears(text);
+  const experience = minimumYears(text);
+  const years = experience?.minimum ?? null;
   const technicalTerms = search.technicalTerms;
   const techStack = technicalTerms.filter((term) => text.includes(term));
   const technicalFit = techStack.length >= 2;
@@ -93,9 +118,7 @@ export function assessJob(
   const systemsMatch = includesAny(text, search.systemsTerms);
   const platformMatch = includesAny(text, search.platformTerms);
   const experienceRequired =
-    years === null
-      ? "Not explicitly stated - verify"
-      : `${String(years)}+ years`;
+    experience?.label ?? "Not explicitly stated - verify";
   return {
     assessment: {
       opportunityId: job.id,
